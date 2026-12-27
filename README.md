@@ -113,3 +113,7 @@
 **Основа проекта** · [Flowseal / zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) · [bol-van / zapret2](https://github.com/bol-van/zapret2) · [WinDivert](https://github.com/basil00/WinDivert)
 
 [Условия лицензирования](./LICENSE.txt) · [Вернуться наверх](#zapret-для-discord-и-youtube)
+
+## Авторство доработок
+
+Доработка и сопровождение этой версии: **Mil1n**. Авторские права на собственные оригинальные доработки: © 2026 Mil1n. [Исходная лицензия](LICENSE.txt) остаётся в силе. [Авторство и условия для собственных материалов](LICENSE-MIL1N.md).
