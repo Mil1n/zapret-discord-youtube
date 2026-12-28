@@ -547,10 +547,10 @@ def smoke_ui():
         root=tk.Tk()
         app=Studio(root,test_mode=True,settings_path=pathlib.Path(td)/'settings.json')
         root.update_idletasks()
-        app.snapshot={'platform':'Windows fixture','processes':[{'name':'Fixture','pid':1}],
+        app.snapshot={'platform':'Windows','processes':[{'name':'Fixture','pid':1}],
                       'services':[],'drivers':[],'adapters':[{'name':'Fixture adapter','status':'Up','link_speed':'1 Gbps'}],'notes':[]}
         app.render_snapshot()
-        assert app.metric_labels['adapters'].cget('text')=='1'
+        assert str(app.metric_labels['adapters'].cget('text'))=='1'
         assert len(app.tree.get_children())==1
         for idx in range(5):
             app.tabs.select(idx);root.update_idletasks()
