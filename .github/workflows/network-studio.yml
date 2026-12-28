@@ -1,0 +1,107 @@
+name: Network Studio Windows
+on:
+  push:
+    paths:
+      - 'network-studio/**'
+      - '.github/workflows/network-studio.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish independent Network Studio release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify-build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: network-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Unit tests and native Windows smoke
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python main.py --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows_native.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python main.py --smoke-ui
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build standalone Windows EXE
+        run: |
+          python -m pip install "pyinstaller==6.12.0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --clean --noconfirm --onefile --windowed --noupx --name MIL1N-Network-Studio --icon assets/icon.ico --add-data "assets;assets" main.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify packaged executable
+        run: |
+          foreach ($arg in @('--self-test','--smoke-ui')) {
+            $p = Start-Process -FilePath 'dist/MIL1N-Network-Studio.exe' -ArgumentList $arg -PassThru
+            if (-not $p.WaitForExit(45000)) { $p.Kill(); throw "Packaged smoke timeout: $arg" }
+            if ($p.ExitCode -ne 0) { throw "Packaged smoke failed: $arg ($($p.ExitCode))" }
+          }
+      - name: Package companion and notices
+        run: |
+          New-Item -ItemType Directory -Force package/third-party | Out-Null
+          Copy-Item dist/MIL1N-Network-Studio.exe,README.md,LICENSE package/
+          $pythonRoot = python -c "import sys; print(sys.base_prefix)"
+          $installerRoot = python -c "import pathlib,PyInstaller; print(pathlib.Path(PyInstaller.__file__).parent)"
+          Copy-Item "$pythonRoot/LICENSE.txt" package/third-party/Python-LICENSE.txt
+          $pyLicense = @("$installerRoot/COPYING.txt","$installerRoot/../pyinstaller-6.12.0.dist-info/COPYING.txt","$installerRoot/../pyinstaller-6.12.0.dist-info/licenses/COPYING.txt") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $pyLicense) { throw 'PyInstaller license missing' }
+          Copy-Item $pyLicense package/third-party/PyInstaller-COPYING.txt
+          Get-ChildItem "$pythonRoot/tcl" -Recurse -File -Filter "license.terms" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName ("package/third-party/" + $_.Directory.Name + "-license.terms")
+          }
+          $version = python -c "from network_studio import VERSION; print(VERSION)"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          $archive = "MIL1N-Network-Studio-$version-win-x64.zip"
+          Compress-Archive -Path package/* -DestinationPath $archive
+          Copy-Item package/MIL1N-Network-Studio.exe .
+          $checks = foreach ($filename in @($archive, "MIL1N-Network-Studio.exe")) {
+            "$((Get-FileHash $filename -Algorithm SHA256).Hash.ToLowerInvariant())  $filename"
+          }
+          $checks | Set-Content -Encoding ascii SHA256SUMS.txt
+          Expand-Archive -Path $archive -DestinationPath "package-test"
+          if ((Get-FileHash "package-test/MIL1N-Network-Studio.exe").Hash -ne (Get-FileHash "dist/MIL1N-Network-Studio.exe").Hash) { throw 'Archive mismatch' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: network-studio-win-x64
+          path: |
+            network-studio/MIL1N-Network-Studio-*-win-x64.zip
+            network-studio/MIL1N-Network-Studio.exe
+            network-studio/SHA256SUMS.txt
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true
+    needs: verify-build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: network-studio-win-x64
+          path: release
+      - name: Publish only independent companion assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(cd network-studio && python3 -c 'from network_studio import VERSION;print(VERSION)')"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          TAG="network-studio-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite"; exit 1
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "MIL1N Network Studio $VERSION" --notes "Independent read-only Windows diagnostics companion. Local inventory, bounded ICMP monitor, checksum verification, manual companion release metadata and UI preferences. It does not change Windows network settings or control the original project. ZIP includes applicable notices. EXE is unsigned." release/*.zip release/MIL1N-Network-Studio.exe release/SHA256SUMS.txt

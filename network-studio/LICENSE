@@ -1,0 +1,21 @@
+MIL1N Network Studio — Use-Only License
+Copyright (c) 2026 Mil1n
+
+Permission is granted, free of charge, to use, install and run the original
+MIL1N Network Studio source code and assets for personal or internal business
+purposes, including reasonable copies required for that use.
+
+Without prior written permission, redistribution, republication, sublicensing,
+sale, incorporation of original code or assets into another project, and public
+distribution of modified versions are prohibited.
+
+This license applies only to original copyrightable material owned by Mil1n in
+this companion folder. It does not impose additional conditions on Python,
+Tcl/Tk, PyInstaller or other third-party components, nor modify or revoke any
+upstream license or previously granted rights. Third-party terms prevail for
+their respective material.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE.
